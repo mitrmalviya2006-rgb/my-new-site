@@ -1,0 +1,16 @@
+hub,sockets,bounding_box_mm,mass_kg (mild steel),valid,largest_socket_bottom_from_node_mm
+HT,5,115 x 70 x 79,1.16,True,38
+HB,3,72 x 66 x 91,0.75,True,25
+M,8,80 x 79 x 93,0.96,True,49
+CL,5,68 x 81 x 80,0.64,True,41
+SL,6,119 x 78 x 104,0.96,True,66
+DL,5,112 x 79 x 99,0.93,True,56
+EL,5,126 x 83 x 117,0.72,True,58
+FL,5,94 x 72 x 93,0.59,True,40
+PL,5,105 x 60 x 88,0.73,True,49
+CR,5,68 x 81 x 80,0.64,True,41
+SR,6,119 x 78 x 104,0.96,True,66
+DR,5,112 x 79 x 99,0.93,True,56
+ER,5,126 x 83 x 117,0.72,True,58
+FR,5,94 x 72 x 93,0.59,True,40
+PR,5,105 x 60 x 88,0.73,True,49
