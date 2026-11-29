@@ -85,12 +85,19 @@ Makers named are examples of who does this kind of work. I have not checked thei
 |---|---|---|---|---|---|
 | Throttle body 44 mm with throttle position sensor | 1 | single, with injector boss | B | 2 | Sport-bike throttle body (examples: Keihin, Mikuni, Bosch style); check the flange and port |
 | Fuel injector | 1 | about 200-250 cc/min (my estimate for about 45 hp) | A | 2 | Bosch-style injector; confirm flow with the ECU maker |
-| Fuel pump, rail, pressure regulator, fuel filter | 1 | set | A | 3 | Motorcycle EFI kit |
+| In-tank fuel pump module, rail, pressure regulator, fuel filter | 1 | pump module fits a 75 mm flange in the tank bottom (scrambler tank) | A | 3 | Motorcycle EFI pump module; check the flange against TANK_SPEC.md |
 | Spark plug M10, iridium | 1 | reach to match the head (check the thread length in the head) | B | 2 | Sport-bike plug (examples: NGK, Denso) |
 | Ignition coil, coil-on-plug | 1 | pencil coil that fits the 20 mm plug well | B | 2 | Motorcycle coil-on-plug |
 | Standalone ECU (single cylinder, 15,000 rpm capable) | 1 | reads a 36-2 crank wheel, one injector, one coil, wideband, 36-2 at 15,000 rpm is a 9 kHz tooth signal | A | 2 | Check the ECU's maximum rpm and tooth rate |
 | Crank position sensor (VR or Hall) | 1 | for the 36-2 trigger wheel | A | 2 |  |
 | Sensors: coolant temp, air temp, MAP, oil pressure, wideband O2 + bung | 1 | set | A | 3 |  |
+
+## Fuel tank (scrambler frame)
+
+| Item | Qty | Specification | Route | Prio | Where / note |
+|---|---|---|---|---|---|
+| Custom fuel tank, GT 650 style, 15 L | 1 | 481 x 290 x 207 mm envelope, 3 M8 rubber-grommet mounts, 75 mm pump flange; see engine-chassis/scrambler/TANK_SPEC.md | C | 2 | Local tank fabricator; 1.2 mm steel (about 3.9 kg) or 2 mm aluminium (about 2.2 kg) |
+| Filler cap, breather, tank pads and 3 rubber grommets | 1 | GT 650 style cap; M8 grommets | A | 3 | Royal Enfield 650 cap fits the look; any vented cap works |
 
 ## Electrics
 

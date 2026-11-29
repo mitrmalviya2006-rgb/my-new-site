@@ -31,16 +31,35 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
+import importlib.util
+
 import frame as fr
 
-OUT = os.path.join(fr.OUT, "make-pack")
-os.makedirs(os.path.join(OUT, "tubes"), exist_ok=True)
+# A frame variant (for example scrambler/pack_config.py) can be packed with:  PACK_CONFIG=scrambler/pack_config.py python make_pack.py
+# The config provides setup() -> (nodes, members, mass function) and optional overrides (plates, titles, notes).
+CFG = None
+if os.environ.get("PACK_CONFIG"):
+    _spec = importlib.util.spec_from_file_location("pack_config", os.path.abspath(os.environ["PACK_CONFIG"]))
+    CFG = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(CFG)
+
+
+def cfg(name, default):
+    return getattr(CFG, name, default) if CFG is not None else default
+
 
 # ------------------------------------------------------------------ the design (same pipeline as frame.main)
-pos = fr.build_nodes()
+if CFG is not None:
+    pos, members, mass_fn = CFG.setup()
+    OUT = CFG.OUT_DIR
+else:
+    pos = fr.build_nodes()
+    members = fr.base_members()
+    mass_fn = lambda sz: fr.masses(pos, members, sz)
+    OUT = os.path.join(fr.OUT, "make-pack")
+os.makedirs(os.path.join(OUT, "tubes"), exist_ok=True)
 names = list(pos)
-members = fr.base_members()
-sizes, loads, info, sol = fr.size_members(names, pos, members, lambda sz: fr.masses(pos, members, sz))
+sizes, loads, info, sol = fr.size_members(names, pos, members, mass_fn)
 rows = fr.member_table(names, pos, members, sizes, sol, loads)
 for i, r in enumerate(rows):
     r["idx"] = i
@@ -52,7 +71,7 @@ for r in rows:
     at_node.setdefault(r["b"], []).append(r)
 
 SHOW_ENGINE_REF = False        # the pack is the frame only; set True to add the engine clearance boxes to the STEP and the drawings
-PLATE_KINDS = {"LUG": (70, 90, 6, 13), "PIVOT": (110, 150, 6, 0), "PEG": (50, 60, 6, 10), "SHOCK": (60, 80, 6, 12)}
+PLATE_KINDS = cfg("PLATE_KINDS", {"LUG": (70, 90, 6, 13), "PIVOT": (110, 150, 6, 0), "PEG": (50, 60, 6, 10), "SHOCK": (60, 80, 6, 12)})
 T_PL = 6.0
 R_OUT = fr.TUBES["M"][0] / 2 + T_PL / 2 + 1       # plate centre sits this far inboard of its node (as in frame.py)
 V = lambda p: cq.Vector(float(p[0]), float(p[1]), float(p[2]))
@@ -167,15 +186,18 @@ def tube_solid(r, coped=True):
 
 
 def plate_layout():
-    """List of (kind, node, side, centre xyz). Plates sit 'inboard' of their node, like frame.py."""
+    """List of (kind, node, side, mode, centre). mode: 'in' = plate 'inboard' of its node like frame.py (tubes pierce it),
+    'out' = on the outboard side (no tube pierces it), 'centre' = through the node, 'flat' = horizontal tab at 'centre'."""
+    if CFG is not None and hasattr(CFG, "plate_layout"):
+        return CFG.plate_layout(pos)
     out = []
     for sfx in "LR":
         s = 1 if sfx == "L" else -1
         for n in ("E", "F"):
-            out.append(("LUG", n + sfx, s))
-        out.append(("PIVOT", "D" + sfx, s))
-        out.append(("PEG", "P" + sfx, s))
-    out.append(("SHOCK", "M", 0))
+            out.append(("LUG", n + sfx, s, "in", None))
+        out.append(("PIVOT", "D" + sfx, s, "in", None))
+        out.append(("PEG", "P" + sfx, s, "out", None))
+    out.append(("SHOCK", "M", 0, "centre", None))
     return out
 
 
@@ -210,24 +232,32 @@ def ellipse_pts(h, n=48):
 
 
 plates = []
-for kind, node, s in plate_layout():
-    p = pos[node]
+for kind, node, s, mode, centre in plate_layout():
+    p = pos[node] if centre is None else np.asarray(centre, dtype=float)
     wd, ht, t, hole = PLATE_KINDS[kind]
-    yc = p[1] - s * R_OUT if s else p[1]
-    if kind == "PEG":                                   # peg plate goes on the outboard side of its node: no tube pierces it
-        yc = p[1] + s * (8.0 + T_PL / 2)
-    holes = plate_holes(node, yc) if kind not in ("SHOCK", "PEG") else []
+    if mode == "flat":                                  # horizontal tab (tank mounts): w along x, h along y, t thick
+        plates.append(dict(kind=kind, node=node, s=s, mode=mode, yc=float(p[1]), w=wd, h=ht, t=t, hole=hole, holes=[], c=p))
+        continue
+    yc = p[1] - s * R_OUT if (s and mode == "in") else p[1]
+    if mode == "out":                                   # outboard side of its node: no tube pierces it
+        yc = p[1] + s * (8.0 + t / 2)
+    holes = plate_holes(node, yc) if mode == "in" else []
     if holes:
         pts = np.vstack([ellipse_pts(h) for h in holes])
         ext_x = max(abs(pts[:, 0] - p[0]).max(), wd / 2 - 10)
         ext_z = max(abs(pts[:, 1] - p[2]).max(), ht / 2 - 10)
         wd = math.ceil((2 * ext_x + 20) / 5) * 5
         ht = math.ceil((2 * ext_z + 20) / 5) * 5
-    plates.append(dict(kind=kind, node=node, s=s, yc=float(yc), w=wd, h=ht, t=t, hole=hole, holes=holes, c=p))
+    plates.append(dict(kind=kind, node=node, s=s, mode=mode, yc=float(yc), w=wd, h=ht, t=t, hole=hole, holes=holes, c=p))
 
 
 def plate_solid(pl, with_tubes=True):
     p = pl["c"]
+    if pl["mode"] == "flat":
+        box = cq.Solid.makeBox(pl["w"], pl["h"], pl["t"], cq.Vector(p[0] - pl["w"] / 2, p[1] - pl["h"] / 2, p[2] - pl["t"] / 2))
+        if pl["hole"]:
+            box = box.cut(cq.Solid.makeCylinder(pl["hole"] / 2, pl["t"] + 2, cq.Vector(p[0], p[1], p[2] - pl["t"] / 2 - 1), cq.Vector(0, 0, 1)))
+        return box
     box = cq.Solid.makeBox(pl["w"], pl["t"], pl["h"], cq.Vector(p[0] - pl["w"] / 2, pl["yc"] - pl["t"] / 2, p[2] - pl["h"] / 2))
     if pl["hole"]:
         box = box.cut(cq.Solid.makeCylinder(pl["hole"] / 2, pl["t"] + 2, cq.Vector(p[0], pl["yc"] - pl["t"] / 2 - 1, p[2]), cq.Vector(0, 1, 0)))
@@ -412,7 +442,8 @@ doc.saveas(os.path.join(OUT, "jig_table.dxf"))
 
 # inspection diagonals: straight-line distances between node pairs that are not members
 diag = []
-for a, b in [("HT", "DL"), ("HT", "DR"), ("HB", "DL"), ("HB", "DR"), ("EL", "ER"), ("FL", "FR"), ("CL", "CR"), ("SL", "SR"), ("SL", "DR"), ("SR", "DL"),
+DIAG_PAIRS = cfg("DIAGONALS", None)
+for a, b in DIAG_PAIRS if DIAG_PAIRS is not None else [("HT", "DL"), ("HT", "DR"), ("HB", "DL"), ("HB", "DR"), ("EL", "ER"), ("FL", "FR"), ("CL", "CR"), ("SL", "SR"), ("SL", "DR"), ("SR", "DL"),
              ("EL", "FR"), ("ER", "FL"), ("PL", "PR"), ("CL", "SR"), ("CR", "SL"), ("EL", "DL"), ("ER", "DR"), ("HT", "CL"), ("HT", "CR")]:
     diag.append((a, b, float(np.linalg.norm(pos[a] - pos[b]))))
 
@@ -508,15 +539,15 @@ def dpage(title, sheet):
         bg.plot([xx, xx], [8, 34], "k-", lw=0.4)
     bg.plot([8, PW - 8], [21, 21], "k-", lw=0.4)
     bg.text(11, 28, "TITLE", fontsize=4.5, color="0.4")
-    bg.text(11, 23.5, "Truss chassis, 349cc single, prototype", fontsize=8, weight="bold")
+    bg.text(11, 23.5, cfg("TITLE", "Truss chassis, 349cc single, prototype"), fontsize=8, weight="bold")
     bg.text(11, 17.5, "Mild steel ERW tube 19x1.6 / 28x2 / 50x3, plate 6 mm. TIG or MIG welded.", fontsize=5.5)
     bg.text(11, 12.5, "Not a certified motorcycle frame: weld inspection and a load test are required before riding.", fontsize=5.5)
     bg.text(153, 28, "DRAWING NO.", fontsize=4.5, color="0.4")
-    bg.text(153, 23.5, "CH-001", fontsize=9, weight="bold")
+    bg.text(153, 23.5, cfg("DWG_NO", "CH-001"), fontsize=9, weight="bold")
     bg.text(153, 12.5, "Units: mm   Axes: x forward, y left, z up", fontsize=5.5)
     bg.text(153, 17.5, "Origin: swingarm pivot centre", fontsize=5.5)
     bg.text(233, 28, "SCALE", fontsize=4.5, color="0.4")
-    bg.text(233, 23.5, "1:4 (views)", fontsize=7.5)
+    bg.text(233, 23.5, "1:%d (views)" % SC, fontsize=7.5)
     bg.text(233, 12.5, "Projection: third angle", fontsize=5.5)
     bg.text(293, 28, "TOLERANCE", fontsize=4.5, color="0.4")
     bg.text(293, 23.5, "ISO 2768-m; nodes +-1", fontsize=6.5)
@@ -569,49 +600,66 @@ xs = [p[0] for p in pos.values()]
 ys = [p[1] for p in pos.values()]
 zs = [p[2] for p in pos.values()]
 dpdf = PdfPages(os.path.join(OUT, "drawings.pdf"))
+# views at 1:4 when the frame fits beside the node table, otherwise 1:5 with the table underneath
+SC = 4.0 if (max(xs) - min(xs) + 100.0) / 4.0 <= 240.0 else 5.0
+WIDE = SC > 4.0
 
 # sheet 1: summary
 fig, bg = dpage("Chassis summary and notes", "1 of 6")
+n_by_size = {k: sum(1 for r in rows if r["size"] == k) for k in fr.TUBES}
+min_sfy = min(r["sf_yield"] for r in rows)
+min_sfb = min(r["sf_buckle"] for r in rows)
 lines = [
-    "ASSEMBLY: 39 straight tubes + 9 plates + 4 spacer tubes. Isostatic truss (rank 39 = 3j-6 for 15 joints). Engine hangs from nodes E and F.",
-    "MATERIAL: ERW mild steel tube, yield taken as 250 MPa: 37 x 19x1.6 mm, 1 x 28x2 mm (pivot tube DL-DR), 1 x 50x3 mm (head tube HT-HB). Plates 6 mm mild steel.",
+    "ASSEMBLY: %d straight tubes + %d plates + 4 spacer tubes. Isostatic truss (rank %d = 3j-6 for %d joints). Engine hangs from nodes E and F." % (
+        len(rows), len(plates), fr.rigidity_rank(names, pos, members), len(names)),
+    "MATERIAL: ERW mild steel tube, yield taken as 250 MPa: %s. Plates 6 mm mild steel%s." % (
+        ", ".join("%d x %gx%g mm" % (n_by_size[k], fr.TUBES[k][0], fr.TUBES[k][1]) for k in ("S", "M", "H") if n_by_size.get(k)),
+        cfg("PLATE_NOTE", "")),
     "CUTTING: cut each tube square to the LONG SIDE length in tube_table.csv, then cope the ends with the 1:1 templates (notch_templates.pdf) or from tubes/*.step on a tube laser.",
     "COPING RULE: a tube is coped onto the larger tube at the node, or onto the lower-numbered tube of equal size (see 'coped onto' in tube_table.csv). Tubes that leave a node on the far side are not coped to each other.",
     "WELDING: full-perimeter welds, no gaps over 1 mm at fit-up. Jig: build on a flat table with node posts (jig_table.csv); check the diagonals on sheet 5 before final welding.",
     "ENGINE MOUNTS (the engine itself is not part of this pack): engine ears (14 mm holes, ear faces at |y| = 82) bolt with M12 x 90 through a 24/13 mm spacer (about 49 mm) and a 6 mm frame plate at E and F. Hang an engine template before welding the plates.",
-    "OPEN DETAILS (not designed): shock mount at M is a placeholder plate (a real shock needs a clevis of two plates); swingarm pivot bearings and bolt length; footpeg and brake pedal brackets; seat, tank and bodywork mounts.",
+    cfg("OPEN_DETAILS", "OPEN DETAILS (not designed): shock mount at M is a placeholder plate (a real shock needs a clevis of two plates); swingarm pivot bearings and bolt length; footpeg and brake pedal brackets; seat, tank and bodywork mounts."),
     "ENGINE SHAKE (about 1.1 tonnes-force at 15,000 rpm, mostly at twice engine speed) is not in the analysis: use rubber-bushed mounts or test at low rpm first.",
-    "ANALYSIS: pin-jointed static truss (static 1 g, bump 3 g, braking 1 g), minimum safety factor 3.16 (yield) and 6.01 (buckling). No weld, fatigue, lateral or crash analysis.",
+    "ANALYSIS: pin-jointed static truss (%s), minimum safety factor %.2f (yield) and %.2f (buckling). No weld, fatigue, lateral or crash analysis." % (
+        cfg("CASES_TEXT", "static 1 g, bump 3 g, braking 1 g"), min_sfy, min_sfb),
 ]
 for i, t in enumerate(lines):
     bg.text(14, PH - 34 - 8.5 * i, t, fontsize=6.6)
-bg.text(14, PH - 34 - 8.5 * len(lines) - 8, "Overall: length %.0f x width %.0f x height %.0f mm (nodes), wheelbase 1400 mm, rake 25 deg, tube mass %.1f kg (+ plates %.1f kg)." % (
-    max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs), tot_mass, pl_mass), fontsize=7, weight="bold")
+bg.text(14, PH - 34 - 8.5 * len(lines) - 8, "Overall: length %.0f x width %.0f x height %.0f mm (nodes), wheelbase %.0f mm, rake %g deg, tube mass %.1f kg (+ plates %.1f kg)." % (
+    max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs), cfg("WHEELBASE", 1400.0), cfg("RAKE_DEG", 25.0), tot_mass, pl_mass), fontsize=7, weight="bold")
 dpdf.savefig(fig)
 plt.close(fig)
 
+
 # sheet 2: side view + node table
-fig, bg = dpage("Side view (x, z), scale 1:4, and node coordinates", "2 of 6")
+fig, bg = dpage("Side view (x, z), scale 1:%d, and node coordinates" % SC, "2 of 6")
 xr = (min(xs) - 40, max(xs) + 60)
-ax = vaxes(fig, 14, 60, xr, (min(zs) - 140, max(zs) + 40))
+ax = vaxes(fig, 14, 150 if WIDE else 60, xr, (min(zs) - 140, max(zs) + 40))
 draw_view(ax, "side")
 dim(ax, (min(xs), max(zs) + 20), (max(xs), max(zs) + 20), "%.0f (node to node)" % (max(xs) - min(xs)))
 dim(ax, (max(xs) + 35, min(zs)), (max(xs) + 35, max(zs)), "%.0f" % (max(zs) - min(zs)))
-role = {"HT": "head tube top", "HB": "head tube bottom", "M": "shock top", "C": "seat rear", "S": "seat front / tank", "D": "swingarm pivot",
-        "E": "engine front mount", "F": "engine rear mount", "P": "footpeg"}
-bg.text(262, PH - 36, "Node coordinates (mm)", fontsize=8, weight="bold")
-bg.text(262, PH - 42, "node      x        y        z   role", fontsize=6.5, family="monospace")
-for i, (n, p) in enumerate(pos.items()):
-    bg.text(262, PH - 48 - 5.2 * i, "%-5s %7.1f %8.1f %8.1f   %s" % (n, p[0], p[1], p[2], role.get(n if n in ("HT", "HB", "M") else n[0], "")), fontsize=6.5, family="monospace")
+role = cfg("ROLES", {"HT": "head tube top", "HB": "head tube bottom", "M": "shock top", "C": "seat rear", "S": "seat front / tank", "D": "swingarm pivot",
+                     "E": "engine front mount", "F": "engine rear mount", "P": "footpeg"})
+node_base = lambda n: n[:-1] if (n.endswith(("L", "R")) and n not in ("HT", "HB")) else n
+tx, ty = (14.0, 142.0) if WIDE else (262.0, PH - 36)
+items = list(pos.items())
+per_col = 12 if WIDE else len(items)
+bg.text(tx, ty, "Node coordinates (mm)", fontsize=8, weight="bold")
+for col in range(0, len(items), per_col):
+    cx = tx + (col // per_col) * 150
+    bg.text(cx, ty - 6, "node      x        y        z   role", fontsize=6.5, family="monospace")
+    for i, (n, p) in enumerate(items[col:col + per_col]):
+        bg.text(cx, ty - 12 - 5.2 * i, "%-5s %7.1f %8.1f %8.1f   %s" % (n, p[0], p[1], p[2], role.get(node_base(n), "")), fontsize=6.5, family="monospace")
 dpdf.savefig(fig)
 plt.close(fig)
 
 # sheet 3: top view + front view
-fig, bg = dpage("Top view (x, y) and front view (y, z), scale 1:4", "3 of 6")
+fig, bg = dpage("Top view (x, y) and front view (y, z), scale 1:%d" % SC, "3 of 6")
 ax = vaxes(fig, 14, 90, (min(xs) - 40, max(xs) + 60), (min(ys) - 30, max(ys) + 30))
 draw_view(ax, "top", label_all=True)
 dim(ax, (max(xs) + 35, min(ys)), (max(xs) + 35, max(ys)), "%.0f" % (max(ys) - min(ys)))
-ax = vaxes(fig, 250, 90, (min(ys) - 40, max(ys) + 40), (min(zs) - 140, max(zs) + 40))
+ax = vaxes(fig, max(250.0, 14 + (max(xs) - min(xs) + 100) / SC + 22), 90, (min(ys) - 40, max(ys) + 40), (min(zs) - 140, max(zs) + 40))
 draw_view(ax, "front", label_all=True)
 dpdf.savefig(fig)
 plt.close(fig)
@@ -619,7 +667,8 @@ plt.close(fig)
 # sheet 4: tube table
 fig, bg = dpage("Tube table (full table with coped-onto lists: tube_table.csv)", "4 of 6")
 hdr = "%-8s %-7s %9s %9s %9s  %-4s %6s  %-4s %6s" % ("tube", "size", "centre", "long side", "short", "endA", "depth", "endB", "depth")
-for col, rr in enumerate((rows[:20], rows[20:])):
+half = (len(rows) + 1) // 2
+for col, rr in enumerate((rows[:half], rows[half:])):
     x0 = 14 + 205 * col
     bg.text(x0, PH - 36, hdr, fontsize=6, family="monospace", weight="bold")
     for i, r in enumerate(rr):
@@ -645,8 +694,22 @@ dpdf.savefig(fig)
 plt.close(fig)
 
 # sheet 6: plates (1:2) and engine mount detail (1:1)
-fig, bg = dpage("Plates (scale 1:2, flat patterns 1:1 in plates.dxf) and engine mount detail (scale 1:1)", "6 of 6")
-K = 0.5
+def plate_rows_bottom(K):
+    x_c, y_r, r_h, seen_ = 18.0, PH - 48, 0.0, set()
+    for pl_ in plates:
+        k_ = (pl_["kind"], pl_["node"].rstrip("LR"))
+        if k_ in seen_:
+            continue
+        seen_.add(k_)
+        if x_c + pl_["w"] * K > 235:
+            x_c, y_r, r_h = 18.0, y_r - r_h - 38, 0.0
+        x_c += pl_["w"] * K + 18
+        r_h = max(r_h, pl_["h"] * K)
+    return y_r - r_h
+
+
+K = next((k for k in (0.5, 0.4, 1 / 3.0, 0.25) if plate_rows_bottom(k) > 66), 0.25)
+fig, bg = dpage("Plates (scale 1:%g, flat patterns 1:1 in plates.dxf) and engine mount detail (scale 1:1)" % round(1 / K, 1), "6 of 6")
 x_cur, y_row, row_h = 18.0, PH - 48, 0.0
 done_k = set()
 for pl in plates:
@@ -676,7 +739,7 @@ for pl in plates:
     x_cur += w_ + 18
     row_h = max(row_h, h_)
 bg.text(18, 52, "Plates are shown from outside (+y); right-hand plates are the same parts turned over. Tube holes are the ellipses where tube axes pierce the", fontsize=6)
-bg.text(18, 47, "plate: cut the plate as drawn, slide it over the tubes, weld all round. Peg plates sit on the outboard side of node P. The shock plate is a placeholder for a clevis.", fontsize=6)
+bg.text(18, 47, cfg("PLATE_NOTES", "plate: cut the plate as drawn, slide it over the tubes, weld all round. Peg plates sit on the outboard side of node P. The shock plate is a placeholder for a clevis."), fontsize=6)
 x0m, zc = 262.0, 150.0
 sp_len = SPACER_LEN
 ear_w, ear_h = 20.0, 28.0

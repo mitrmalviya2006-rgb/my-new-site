@@ -1,0 +1,11 @@
+{
+ "tubes": 51,
+ "plates_spacers": 17,
+ "invalid": [],
+ "max_tube_overlap_mm3": 293.0,
+ "overlap_pair": [
+  "TUBE_DL-T",
+  "TUBE_DR-T"
+ ],
+ "members_present": true
+}

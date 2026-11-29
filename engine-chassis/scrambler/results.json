@@ -1,0 +1,146 @@
+{
+ "summary": {
+  "nodes": 19,
+  "members": 51,
+  "rigidity_rank": 51,
+  "isostatic_count": 51,
+  "redundant_members": 0,
+  "tube_length_mm": {
+   "S": 17178,
+   "M": 320,
+   "H": 140
+  },
+  "tube_mass_kg": 12.69,
+  "min_stiffness_eig": 27.323381072024425,
+  "min_sf_yield": 2.2,
+  "min_sf_buckle": 3.09,
+  "failing_members": [],
+  "min_gap_to_engine_mm": 21.7,
+  "closest_to_engine": [
+   [
+    "ER-FR",
+    21.7
+   ],
+   [
+    "ER-SR",
+    37.6
+   ],
+   [
+    "FR-PR",
+    42.8
+   ],
+   [
+    "FR-SR",
+    44.2
+   ],
+   [
+    "FR-T",
+    44.2
+   ]
+  ],
+  "zone_gap_mm": {
+   "airbox": 12.7,
+   "radiator": 33.9,
+   "exhaust_corridor": 52.7,
+   "intake_boot": 61.5,
+   "seat": 6.5
+  },
+  "tyre_gap_full_bump_mm": 19.1,
+  "rear_travel_mm": 120.0,
+  "tank_gap_non_rail_mm": 6.4,
+  "tank_rail_pad_gap_mm": 6.5,
+  "crossings": 0,
+  "min_tube_to_tube_gap_mm": 13.3,
+  "closest_tube_pairs": [
+   [
+    13.3,
+    "DL-SL",
+    "FL-T"
+   ],
+   [
+    13.3,
+    "DR-SR",
+    "FR-T"
+   ],
+   [
+    22.8,
+    "CL-QL",
+    "SHL-T"
+   ]
+  ],
+  "cases": {
+   "static": {
+    "R_front_N": 1107.9324304668921,
+    "R_rear_N": 1648.885197742169,
+    "Fx_front_N": -0.0,
+    "shock_axial_N": 1747.8379595016359,
+    "total_mass_kg": 281.02116495505203
+   },
+   "bump_3g": {
+    "R_front_N": 3323.797291400676,
+    "R_rear_N": 4946.655593226506,
+    "Fx_front_N": -0.0,
+    "shock_axial_N": 5243.513878504907,
+    "total_mass_kg": 281.02116495505203
+   },
+   "brake_1g": {
+    "R_front_N": 2267.221205813548,
+    "R_rear_N": 489.596422395513,
+    "Fx_front_N": -2756.817628209061,
+    "shock_axial_N": 518.9780422984202,
+    "total_mass_kg": 281.02116495505203
+   }
+  },
+  "extent_mm": {
+   "x": [
+    -480.0,
+    659.8286698788968
+   ],
+   "y": [
+    -235.0,
+    235.0
+   ],
+   "z": [
+    0.0,
+    435.8311664818834
+   ]
+  },
+  "u_max_mm": {
+   "static": 1.534033613773339,
+   "bump_3g": 4.6021008413200235,
+   "brake_1g": 3.481430242846349
+  },
+  "geometry": {
+   "wheelbase": 1450.0,
+   "rake_deg": 26.0,
+   "trail_mm": 109.3,
+   "seat_height_mm": 808.0,
+   "front_tyre": "100/90-19",
+   "rear_tyre": "150/70-17",
+   "ground_clearance_mm": 218.5
+  },
+  "tank": {
+   "capacity_l": 15.0,
+   "height_mm": 207.2325897216797,
+   "length_along_bottom_mm": 480.57404511789224,
+   "width_mm": 290.0,
+   "tilt_deg": 2.8007460238359028
+  },
+  "engine": {
+   "origin_mm": [
+    300.0,
+    0.0,
+    -20.0
+   ],
+   "wet_kg": 28.72969339654562,
+   "kg_on_each_E": 9.9,
+   "kg_on_each_F": 18.96,
+   "mount_y_mm": 152.0,
+   "cg_vehicle_mm": [
+    284.2,
+    -6.1,
+    42.0
+   ]
+  }
+ }
+}

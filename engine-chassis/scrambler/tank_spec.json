@@ -1,0 +1,132 @@
+{
+ "capacity_l": 15.0,
+ "shell_volume_l": 15.78947917797771,
+ "height_mm": 207.2325897216797,
+ "length_along_bottom_mm": 480.57404511789224,
+ "width_mm": 290.0,
+ "taper_deg": 19.0,
+ "tilt_deg": 2.8007460238359028,
+ "x_range": [
+  48.45670932842597,
+  528.456709328426
+ ],
+ "y_range": [
+  -145.0,
+  145.0
+ ],
+ "z_range": [
+  424.92450035119464,
+  646.5683834398081
+ ],
+ "bottom_z_rear": 424.9245003511952,
+ "bottom_z_front": 448.406681701614,
+ "origin_vehicle": [
+  48.45670932842597,
+  0.0,
+  424.9245003511952
+ ],
+ "plan": [
+  [
+   0,
+   105
+  ],
+  [
+   70,
+   112
+  ],
+  [
+   160,
+   118
+  ],
+  [
+   260,
+   135
+  ],
+  [
+   400,
+   145
+  ],
+  [
+   460,
+   128
+  ],
+  [
+   480.57404511789224,
+   85
+  ]
+ ],
+ "knee": {
+  "u0": 170.0,
+  "u1": 340.0,
+  "v0": 15.0,
+  "v1": 105.0,
+  "depth": 28.0
+ },
+ "mounts": {
+  "front_mount": {
+   "local": [
+    430.0,
+    0.0,
+    0.0
+   ],
+   "vehicle": [
+    477.9430748464949,
+    0.0,
+    445.93549352333594
+   ],
+   "note": "M8 stud with rubber grommet, on a cross plate between the two rails"
+  },
+  "rear_mount_left": {
+   "local": [
+    15.0,
+    97.5,
+    0.0
+   ],
+   "vehicle": [
+    63.43879184649814,
+    97.5,
+    425.6574419734792
+   ],
+   "note": "M8 on a tab on the left rail just ahead of node SL"
+  },
+  "rear_mount_right": {
+   "local": [
+    15.0,
+    -97.5,
+    0.0
+   ],
+   "vehicle": [
+    63.43879184649814,
+    -97.5,
+    425.6574419734792
+   ],
+   "note": "M8 on a tab on the right rail just ahead of node SR"
+  },
+  "fuel_pump_flange": {
+   "local": [
+    250.0,
+    0.0,
+    0.0
+   ],
+   "vehicle": [
+    298.1580846296288,
+    0.0,
+    437.1401940559282
+   ],
+   "note": "75 mm flange on the underside between the rails (rails are about 110 mm apart there, 91 mm clear between the tubes)"
+  },
+  "filler_cap": {
+   "local": [
+    330.0,
+    0.0,
+    207.2325897216797
+   ],
+   "vehicle": [
+    367.9365653592992,
+    0.0,
+    648.034266684376
+   ],
+   "note": "centre top, GT 650 style flip or screw cap"
+  }
+ }
+}

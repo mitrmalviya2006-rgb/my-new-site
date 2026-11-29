@@ -73,6 +73,7 @@ FRONT_AXLE = np.array([840.0, 0.0, -20.0])
 REAR_AXLE = np.array([-560.0, 0.0, -20.0])
 FRONT_CONTACT = np.array([840.0, 0.0, -320.0])
 SHOCK_LOWER = np.array([-300.0, 0.0, 0.0])
+SHOCK_NODES = ["M"]     # frame nodes that carry the rear shock force (a twin-shock variant lists its two nodes; the force is split equally)
 RAKE = math.radians(25.0)
 STEER_AXIS = np.array([-math.sin(RAKE), 0.0, math.cos(RAKE)])  # up and back
 
@@ -279,7 +280,7 @@ def case_loads(pos, mass, gfac, ax_g):
     f["HT"] += fht
     f["HB"] += fhb
     # rear: wheel reaction R_r -> shock + pivot
-    Mpos = np.array([pos["M"][0], pos["M"][2]])
+    Mpos = np.mean([[pos[n][0], pos[n][2]] for n in SHOCK_NODES], axis=0)
     Q = np.array([SHOCK_LOWER[0], SHOCK_LOWER[2]])
     us = (Mpos - Q) / np.linalg.norm(Mpos - Q)
 
@@ -291,7 +292,8 @@ def case_loads(pos, mass, gfac, ax_g):
     Fs = -Mw / Ms
     shock_on_frame = Fs * us
     pivot_on_frame = wheel + (-Fs * us)
-    f["M"] += np.array([shock_on_frame[0], 0.0, shock_on_frame[1]])
+    for n in SHOCK_NODES:
+        f[n] += np.array([shock_on_frame[0], 0.0, shock_on_frame[1]]) / len(SHOCK_NODES)
     for sfx in "LR":
         f["D" + sfx] += 0.5 * np.array([pivot_on_frame[0], 0.0, pivot_on_frame[1]])
     info = {"R_front_N": float(R_f), "R_rear_N": float(R_r), "Fx_front_N": float(Fx_f),

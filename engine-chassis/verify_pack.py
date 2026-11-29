@@ -10,7 +10,14 @@ import cadquery as cq
 import frame as fr
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-assy = cq.Assembly.importStep(os.path.join(HERE, "make-pack", "chassis_cut_ready.step"))
+CFG = None
+if os.environ.get("PACK_CONFIG"):                     # same switch as make_pack.py
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location("pack_config", os.path.abspath(os.environ["PACK_CONFIG"]))
+    CFG = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(CFG)
+PACK = CFG.OUT_DIR if CFG else os.path.join(HERE, "make-pack")
+assy = cq.Assembly.importStep(os.path.join(PACK, "chassis_cut_ready.step"))
 parts = {c.name: (c.obj.val() if hasattr(c.obj, "val") else c.obj) for c in assy.children}
 tubes = {k: v for k, v in parts.items() if k.startswith("TUBE_")}
 others = {k: v for k, v in parts.items() if not k.startswith(("TUBE_", "REFERENCE_"))}
@@ -32,8 +39,7 @@ for (a, va), (b, vb) in itertools.combinations(tubes.items(), 2):
 print("tube pairs tested: %d, largest overlap volume %.2f mm3 %s (small slivers at the nodes, filled by the weld)" % (nchk, worst[0], worst[1]))
 
 # node positions: tube axes must still pass through the node points (check tube centre-of-end positions via bounding box of the full tubes)
-pos = fr.build_nodes()
-members = fr.base_members()
+pos, members = (CFG.setup()[:2]) if CFG else (fr.build_nodes(), fr.base_members())
 ok_nodes = True
 for a, b in members:
     key = "TUBE_%s-%s" % (a, b)
@@ -42,5 +48,5 @@ for a, b in members:
         print("missing", key)
 print("all %d members present: %s" % (len(members), ok_nodes))
 res = dict(tubes=len(tubes), plates_spacers=len(others), invalid=bad, max_tube_overlap_mm3=round(worst[0], 2), overlap_pair=worst[1], members_present=ok_nodes)
-json.dump(res, open(os.path.join(HERE, "make-pack", "verify_pack.json"), "w"), indent=1)
+json.dump(res, open(os.path.join(PACK, "verify_pack.json"), "w"), indent=1)
 raise SystemExit(0 if not bad and ok_nodes and worst[0] < 500 else 1)
